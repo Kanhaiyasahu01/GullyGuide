@@ -1,0 +1,12 @@
+.env
+/node_modules
+/dist
+/build
+/.vscode
+.DS_Store
+/npm-debug.log
+/yarn-error.log
+/frontend/node_modules
+
+
+            
