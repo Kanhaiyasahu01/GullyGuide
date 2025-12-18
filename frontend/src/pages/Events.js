@@ -25,6 +25,8 @@ const Events = () => {
     registrationLink: ''
   });
 
+  const [image, setImage] = useState(null);
+
   useEffect(() => {
     fetchEvents();
   }, [filters]);
@@ -36,13 +38,43 @@ const Events = () => {
 
   const handleSubmit = async (e) => {
     e.preventDefault();
+    
+    console.log('Form data:', form);
+    
+    const fd = new FormData();
+    Object.entries(form).forEach(([key, value]) => {
+      if (value) { // Only append non-empty values
+        fd.append(key, value);
+      }
+    });
+    if (image) fd.append('photo', image);
+    
+    // Log FormData contents
+    console.log('FormData contents:');
+    for (let pair of fd.entries()) {
+      console.log(pair[0] + ': ' + pair[1]);
+    }
+    
     try {
-      await api.post('/events/add', form);
+      await api.post('/events/add', fd, {
+        headers: { 'Content-Type': 'multipart/form-data' }
+      });
       toast.success('Event submitted for approval');
       setShowPopup(false);
+      setForm({
+        title: '',
+        description: '',
+        date: '',
+        location: '',
+        organizer: '',
+        category: '',
+        registrationLink: ''
+      });
+      setImage(null);
       fetchEvents();
-    } catch {
-      toast.error('Error submitting event');
+    } catch (error) {
+      console.error('Error submitting event:', error);
+      toast.error(error.response?.data?.error || 'Error submitting event');
     }
   };
 
@@ -166,9 +198,10 @@ const Events = () => {
             </h2>
 
             <form onSubmit={handleSubmit} className="space-y-3">
-              {['title', 'description', 'location', 'organizer', 'registrationLink'].map((field) => (
+              {['title', 'description', 'location', 'organizer'].map((field) => (
                 <input
                   key={field}
+                  required
                   className="
                     w-full p-2 rounded-xl border
                     bg-white dark:bg-gray-800
@@ -182,7 +215,22 @@ const Events = () => {
               ))}
 
               <input
+                type="text"
+                placeholder="Registration Link (Optional)"
+                className="
+                  w-full p-2 rounded-xl border
+                  bg-white dark:bg-gray-800
+                  text-gray-800 dark:text-gray-100
+                  border-gray-300 dark:border-gray-700
+                "
+                value={form.registrationLink}
+                onChange={(e) => setForm({ ...form, registrationLink: e.target.value })}
+              />
+
+              <input
                 type="date"
+                required
+                value={form.date}
                 className="w-full p-2 rounded-xl border bg-white dark:bg-gray-800 text-gray-800 dark:text-gray-100 border-gray-300 dark:border-gray-700"
                 onChange={(e) => setForm({ ...form, date: e.target.value })}
               />
@@ -197,6 +245,30 @@ const Events = () => {
                 <option value="Sports">Sports</option>
                 <option value="Workshop">Workshop</option>
               </select>
+
+              <div>
+                <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-2">
+                  Upload Event Image
+                </label>
+                <input
+                  type="file"
+                  accept="image/*"
+                  onChange={(e) => setImage(e.target.files?.[0] || null)}
+                  className="w-full text-sm text-gray-500 dark:text-gray-400
+                    file:mr-4 file:py-2 file:px-4
+                    file:rounded-full file:border-0
+                    file:text-sm file:font-semibold
+                    file:bg-indigo-50 file:text-indigo-700
+                    hover:file:bg-indigo-100
+                    dark:file:bg-gray-800 dark:file:text-cyan-400
+                  "
+                />
+                {image && (
+                  <div className="mt-2 text-sm text-gray-600 dark:text-gray-400">
+                    Selected: {image.name}
+                  </div>
+                )}
+              </div>
 
               <button
                 type="submit"

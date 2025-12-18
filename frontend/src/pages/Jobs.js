@@ -43,7 +43,7 @@ const Jobs = () => {
     Object.entries(form).forEach(([key, value]) => {
       fd.append(key, value);
     });
-    if (image) fd.append('image', image);
+    if (image) fd.append('photo', image); // Changed from 'image' to 'photo' to match backend
 
     try {
       await api.post('/jobs/add', fd, {
