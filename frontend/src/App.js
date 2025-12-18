@@ -1,4 +1,5 @@
 import { BrowserRouter as Router, Routes, Route } from 'react-router-dom';
+import { AuthProvider } from './context/AuthContext';
 import Navbar from './components/Navbar';
 import Home from './pages/Home';
 import News from './pages/News';
@@ -13,14 +14,16 @@ import CommunityForum from './pages/CommunityForum';
 import AdminPanel from './pages/AdminPanel';
 import ApplyContributor from './pages/ApplyContributor';
 import ContributorApplications from './pages/ContributorApplications';
+import Profile from './pages/Profile';
 import { Toaster } from 'react-hot-toast';
 
 
 function App() {
   return (
-    <Router>
-      <Navbar />
-      <Routes>
+    <AuthProvider>
+      <Router>
+        <Navbar />
+        <Routes>
         <Route path="/" element={<Home />} />
         <Route path="/news" element={<News />} />
         <Route path="/jobs" element={<Jobs />} />
@@ -34,9 +37,11 @@ function App() {
         <Route path="/admin" element={<AdminPanel />} />
         <Route path="/apply-contributor" element={<ApplyContributor />} />
         <Route path="/admin/contributor-applications" element={<ContributorApplications />} />
+        <Route path="/profile" element={<Profile />} />
       </Routes>
       <Toaster />
-    </Router>
+      </Router>
+    </AuthProvider>
   );
 }
 
