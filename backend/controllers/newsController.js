@@ -14,7 +14,7 @@ const isCloudinaryConfigured = !!(process.env.CLOUDINARY_CLOUD_NAME && process.e
 
 const getNews = async (req, res) => {
   try {
-    const news = await News.find().sort({ createdAt: -1 }).populate('createdBy', 'name');
+    const news = await News.find({ status: 'approved' }).sort({ createdAt: -1 }).populate('createdBy', 'name');
     res.json(news);
   } catch (error) {
     console.error('getNews error:', error);
@@ -58,7 +58,7 @@ const addNews = async (req, res) => {
       image,
       category,
       createdBy: req.user?._id,
-      status: (req.user?.role === 'admin' || req.user?.role === 'verified_contributor') ? 'approved' : 'pending'
+      status: req.user?.role === 'admin' ? 'approved' : 'pending'
     });
 
     await news.save();

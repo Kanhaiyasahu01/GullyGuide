@@ -6,7 +6,7 @@ const newsSchema = new mongoose.Schema({
   image: { type: String }, // Cloudinary URL
   category: { type: String, required: true },
   createdBy: { type: mongoose.Schema.Types.ObjectId, ref: 'User' },
-  status: { type: String, enum: ['pending', 'approved', 'rejected'], default: 'approved' }, // 👈 auto-approved
+  status: { type: String, enum: ['pending', 'approved', 'rejected'], default: 'pending' },
   createdAt: { type: Date, default: Date.now }
 });
 

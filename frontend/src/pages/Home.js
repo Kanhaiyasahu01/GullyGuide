@@ -1,33 +1,31 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
+import { useNavigate } from 'react-router-dom';
 import api from '../services/api';
 import toast from 'react-hot-toast';
-import { motion, AnimatePresence } from 'framer-motion';
-import { FiSearch, FiMap, FiUsers, FiChevronRight } from 'react-icons/fi';
+import { motion } from 'framer-motion';
+import { FiMap, FiUsers, FiSearch, FiChevronRight, FiShoppingBag } from 'react-icons/fi';
+import useAuth from '../hooks/useAuth';
 
-// ✨ Enhanced GlassCard with built-in hover animation
+// ✨ GlassCard
 const GlassCard = ({ children, className = '' }) => (
   <motion.div
     whileHover={{
       y: -8,
-      scale: 1.04,
-      boxShadow: '0 12px 25px rgba(0,0,0,0.25)',
-      filter: 'brightness(1.05)',
+      scale: 1.05,
+      boxShadow: '0 0 40px rgba(125,227,198,0.25)',
     }}
-    transition={{ type: 'spring', stiffness: 250, damping: 18 }}
+    transition={{ type: 'spring', stiffness: 250 }}
     className={
-      'bg-white/20 backdrop-blur-xl border border-white/30 rounded-2xl p-4 shadow-xl transition hover:shadow-2xl ' +
+      'backdrop-blur-xl rounded-3xl p-6 border border-white/20 bg-white/10 text-white ' +
       className
     }
-    style={{
-      boxShadow: '0 6px 20px rgba(0, 0, 0, 0.12)',
-    }}
   >
     {children}
   </motion.div>
 );
 
-// 🔄 Auto-swiping Flashcard (for News, Jobs, Events)
-const AutoSwipeCard = ({ title, icon, link, items, renderContent, color }) => {
+// 🔄 AutoSwipeCard
+const AutoSwipeCard = ({ title, icon, link, items, renderContent }) => {
   const [index, setIndex] = useState(0);
 
   useEffect(() => {
@@ -41,277 +39,238 @@ const AutoSwipeCard = ({ title, icon, link, items, renderContent, color }) => {
 
   const current = items[index];
 
+  if (!current) {
+    return (
+      <GlassCard className="w-72 h-96 flex items-center justify-center">
+        No data
+      </GlassCard>
+    );
+  }
+
   return (
-    <motion.a
-      href={link}
-      whileHover={{
-        y: -8,
-        scale: 1.04,
-        boxShadow: '0 12px 25px rgba(0, 0, 0, 0.25)',
-        filter: 'brightness(1.05)',
-      }}
-      transition={{ type: 'spring', stiffness: 250, damping: 18 }}
-      className="group w-72 h-[400px] md:w-80 md:h-[420px] flex-shrink-0 cursor-pointer"
-    >
-      <GlassCard className="relative h-full flex flex-col justify-between hover:backdrop-blur-2xl hover:bg-white/25 transition-all duration-300">
-        {/* Header */}
-        <div className="flex items-center gap-2 mb-3">
-          <span className={`p-2 rounded-full ${color}`}>{icon}</span>
-          <h2 className="text-lg font-semibold text-black">{title}</h2>
+    <div onClick={() => window.location.href = link} className="cursor-pointer">
+      <GlassCard className="w-72 h-96 flex flex-col justify-between">
+        <div className="flex items-center gap-2">
+          {icon}
+          <h3 className="font-bold">{title}</h3>
         </div>
 
-        {/* Swiping Content */}
-        <div className="relative flex-1 overflow-hidden">
-          <AnimatePresence mode="wait">
-            {current ? (
-              <motion.div
-                key={current._id || current.id || index}
-                initial={{ opacity: 0, y: 20 }}
-                animate={{ opacity: 1, y: 0 }}
-                exit={{ opacity: 0, y: -20 }}
-                transition={{ duration: 0.5 }}
-                className="absolute inset-0"
-              >
-                {renderContent(current)}
-              </motion.div>
-            ) : (
-              <motion.div
-                key="empty"
-                initial={{ opacity: 0 }}
-                animate={{ opacity: 1 }}
-                className="absolute inset-0 flex items-center justify-center text-gray-600"
-              >
-                No content
-              </motion.div>
-            )}
-          </AnimatePresence>
+        <div className="flex-1 flex items-center justify-center">
+          {renderContent(current)}
         </div>
       </GlassCard>
-    </motion.a>
+    </div>
   );
 };
 
 const Home = () => {
+  const navigate = useNavigate();
+  const { user } = useAuth();
+
   const [news, setNews] = useState([]);
   const [jobs, setJobs] = useState([]);
   const [events, setEvents] = useState([]);
   const [loading, setLoading] = useState(true);
-  const [bgOffset, setBgOffset] = useState(0);
+  const [cursorPos, setCursorPos] = useState({ x: 50, y: 50 });
+
+  const backgroundStyle = useMemo(() => ({
+    backgroundImage: `radial-gradient(circle at ${cursorPos.x}% ${cursorPos.y}%, rgba(56,189,248,0.2), rgba(7,10,21,0.98) 20%), linear-gradient(to bottom right, #020617, #04121f, #020617)`,
+    backgroundSize: 'cover',
+    backgroundPosition: 'center',
+  }), [cursorPos]);
+
+  const handleMouseMove = (e) => {
+    const { left, top, width, height } = e.currentTarget.getBoundingClientRect();
+    const x = Math.min(100, Math.max(0, ((e.clientX - left) / width) * 100));
+    const y = Math.min(100, Math.max(0, ((e.clientY - top) / height) * 100));
+    setCursorPos({ x, y });
+  };
+
+  const baseUrl =
+    process.env.REACT_APP_BASE_URL ||
+    process.env.REACT_APP_API_URL?.replace(/\/api$/, '') ||
+    window.location.origin;
+
+  const getImageUrl = (img) => {
+    if (!img) return null;
+    if (img.startsWith('http')) return img;
+    return `${baseUrl}${img.startsWith('/') ? '' : '/'}${img}`;
+  };
 
   useEffect(() => {
-    let mounted = true;
     const fetchData = async () => {
       try {
-        const [newsRes, jobsRes, eventsRes] = await Promise.all([
+        const [n, j, e] = await Promise.all([
           api.get('/news'),
           api.get('/jobs'),
           api.get('/events'),
         ]);
-        if (!mounted) return;
-        setNews(newsRes.data || []);
-        setJobs(jobsRes.data || []);
-        setEvents(eventsRes.data || []);
-      } catch (err) {
-        console.error('Home fetch error:', err);
-        toast.error('Failed to load data — check backend.');
+
+        setNews(n.data || []);
+        setJobs(j.data || []);
+        setEvents(e.data || []);
+      } catch {
+        toast.error('Failed to load data');
       } finally {
-        if (mounted) setLoading(false);
+        setLoading(false);
       }
     };
+
     fetchData();
-    return () => (mounted = false);
   }, []);
 
-  useEffect(() => {
-    const onScroll = () => setBgOffset((window.scrollY || 0) * 0.25);
-    window.addEventListener('scroll', onScroll, { passive: true });
-    return () => window.removeEventListener('scroll', onScroll);
-  }, []);
-
-  // --- Card content renderers ---
-  const renderNewsCard = (n) => {
-    const imageUrl = n.image?.startsWith('http') 
-      ? n.image 
-      : `${process.env.REACT_APP_BASE_URL}${n.image}`;
-    
-    return (
-      <div>
-        <div className="h-40 rounded-lg overflow-hidden mb-3 bg-gray-100">
-          {n.image ? (
-            <img src={imageUrl} alt={n.title} className="w-full h-full object-cover" />
-        ) : (
-          <div className="w-full h-full flex items-center justify-center text-gray-600">
-            No Image
-          </div>
-        )}
-      </div>
-        <h3 className="text-base font-semibold text-black line-clamp-2">{n.title}</h3>
-        <p className="text-sm text-gray-800 mt-2 line-clamp-3">{n.content}</p>
-      </div>
-    );
-  };
-
-  const renderJobCard = (j) => (
-    <div>
-      <h3 className="text-base font-semibold text-black mb-1">{j.title}</h3>
-      <p className="text-sm text-gray-700 line-clamp-3">{j.description}</p>
-      <div className="mt-3 text-xs text-gray-600">
-        {j.company} — {j.location || 'Bilaspur'}
-      </div>
-    </div>
-  );
-
-  const renderEventCard = (e) => (
-    <div>
-      <h3 className="text-base font-semibold text-black mb-1">{e.title}</h3>
-      <p className="text-xs text-gray-600 mb-2">
-        {e.date ? new Date(e.date).toLocaleDateString() : ''}
-      </p>
-      <p className="text-sm text-gray-800 line-clamp-3">{e.description}</p>
-      <div className="mt-3 text-xs text-gray-600">{e.location || 'Bilaspur'}</div>
+  const renderCard = (item) => (
+    <div className="text-center w-full">
+      {item.image && (
+        <img
+          src={getImageUrl(item.image)}
+          className="h-36 w-full object-cover rounded-xl mb-3"
+        />
+      )}
+      <h4 className="font-semibold">{item.title}</h4>
     </div>
   );
 
   return (
-    <div className="min-h-screen relative">
-      {/* Background */}
-      <div
-        className="absolute inset-0 -z-10 bg-center bg-cover"
-        style={{
-          backgroundImage: "url('/assets/bilaspur-bg.jpg')",
-          transform: `translateY(${bgOffset * -0.02}px)`,
-          filter: 'brightness(0.8) saturate(1.1)',
-        }}
-      />
-      <div
-        className="absolute inset-0 -z-9 pointer-events-none"
-        style={{
-          background:
-            'linear-gradient(180deg, rgba(63,94,251,0.25) 0%, rgba(20,184,166,0.25) 60%, rgba(255,255,255,0.6) 100%)',
-        }}
-      />
+    <div onMouseMove={handleMouseMove} className="min-h-screen relative overflow-hidden text-white" style={backgroundStyle}>
 
-      <div className="relative container mx-auto px-4 pt-28 pb-10">
-        <main className="space-y-10">
-          {/* 🔥 Flashcard Row */}
+      {/* 🌌 Glow */}
+      <div className="absolute top-20 left-10 w-72 h-72 bg-purple-500/20 blur-3xl rounded-full" />
+      <div className="absolute bottom-10 right-10 w-72 h-72 bg-cyan-500/20 blur-3xl rounded-full" />
+
+      <div className="container mx-auto px-4 pt-28 pb-10">
+        <main className="space-y-16">
+
+          {/* 🚀 HERO */}
+          <section className="text-center max-w-4xl mx-auto">
+            <h1 className="text-4xl md:text-6xl font-bold">
+              Discover Everything{' '}
+              <span className="bg-gradient-to-r from-cyan-400 to-purple-500 text-transparent bg-clip-text">
+                Around You
+              </span>
+            </h1>
+
+            <p className="mt-4 text-white/70 text-lg">
+              News, Jobs, Events & Local Exploration — All in One Place
+            </p>
+
+            <div className="mt-8 flex justify-center gap-4">
+              <button
+                onClick={() => navigate('/news')}
+                className="px-6 py-3 rounded-full bg-gradient-to-r from-cyan-500 to-purple-500"
+              >
+                Explore Now
+              </button>
+
+              <button
+                onClick={() => navigate('/tourism')}
+                className="px-6 py-3 rounded-full border border-white/30 hover:bg-white/10"
+              >
+                Discover Places
+              </button>
+            </div>
+          </section>
+
+          {/* 🔥 FLASHCARDS */}
           <section>
             {loading ? (
               <div className="flex gap-6 justify-center">
                 {[1, 2, 3].map((i) => (
-                  <div
-                    key={i}
-                    className="w-72 h-[400px] bg-gray-200 rounded-2xl animate-pulse"
-                  />
+                  <div key={i} className="w-72 h-96 bg-white/10 animate-pulse rounded-2xl" />
                 ))}
               </div>
             ) : (
               <div className="flex flex-col md:flex-row gap-6 justify-center">
-                <AutoSwipeCard
-                  title="Trending News"
-                  icon={<FiSearch className="text-indigo-700" />}
-                  link="/news"
-                  items={news.slice(0, 3)}
-                  renderContent={renderNewsCard}
-                  color="bg-indigo-100"
-                />
-                <AutoSwipeCard
-                  title="Latest Jobs"
-                  icon={<FiUsers className="text-teal-700" />}
-                  link="/jobs"
-                  items={jobs.slice(0, 3)}
-                  renderContent={renderJobCard}
-                  color="bg-teal-100"
-                />
-                <AutoSwipeCard
-                  title="Upcoming Events"
-                  icon={<FiMap className="text-indigo-700" />}
-                  link="/events"
-                  items={events.slice(0, 3)}
-                  renderContent={renderEventCard}
-                  color="bg-indigo-100"
-                />
+                <AutoSwipeCard title="News" icon={<FiSearch />} link="/news" items={news.slice(0, 3)} renderContent={renderCard} />
+                <AutoSwipeCard title="Jobs" icon={<FiUsers />} link="/jobs" items={jobs.slice(0, 3)} renderContent={renderCard} />
+                <AutoSwipeCard title="Events" icon={<FiMap />} link="/events" items={events.slice(0, 3)} renderContent={renderCard} />
               </div>
             )}
           </section>
 
-          {/* Explore & CTA Sections — now animated too */}
+          {/* 🏙️ BILASPUR COLLAGE */}
           <section>
-            <div className="mb-4 flex items-center justify-between">
-              <h3 className="text-xl font-semibold text-black">Explore Bilaspur</h3>
-              <p className="text-sm text-gray-700">Quick links to the most-loved sections</p>
+            <div className="mb-6">
+              <h3 className="text-2xl font-semibold text-white">Life in Bilaspur</h3>
+              <p className="text-white/60">A glimpse of the city around you</p>
             </div>
-            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
-              <a href="/tourism" className="group">
-                <GlassCard className="flex items-center gap-4">
-                  <div className="p-3 rounded-lg bg-white/20 group-hover:bg-white/30">
-                    <FiMap className="text-2xl text-black" />
-                  </div>
-                  <div>
-                    <div className="text-black font-semibold">Tourism</div>
-                    <div className="text-sm text-gray-700">Best places & map</div>
-                  </div>
-                </GlassCard>
-              </a>
-              <a href="/community" className="group">
-                <GlassCard className="flex items-center gap-4">
-                  <div className="p-3 rounded-lg bg-white/20 group-hover:bg-white/30">
-                    <FiUsers className="text-2xl text-black" />
-                  </div>
-                  <div>
-                    <div className="text-black font-semibold">Community Forum</div>
-                    <div className="text-sm text-gray-700">Ask questions & share tips</div>
-                  </div>
-                </GlassCard>
-              </a>
-              <a href="/jobs" className="group">
-                <GlassCard className="flex items-center gap-4">
-                  <div className="p-3 rounded-lg bg-white/20 group-hover:bg-white/30">
-                    <FiSearch className="text-2xl text-black" />
-                  </div>
-                  <div>
-                    <div className="text-black font-semibold">Jobs</div>
-                    <div className="text-sm text-gray-700">Find local opportunities</div>
-                  </div>
-                </GlassCard>
-              </a>
-              <a href="/news" className="group">
-                <GlassCard className="flex items-center gap-4">
-                  <div className="p-3 rounded-lg bg-white/20 group-hover:bg-white/30">
-                    <FiChevronRight className="text-2xl text-black" />
-                  </div>
-                  <div>
-                    <div className="text-black font-semibold">Local News</div>
-                    <div className="text-sm text-gray-700">Stay informed</div>
-                  </div>
-                </GlassCard>
-              </a>
+
+            <div className="grid grid-cols-2 md:grid-cols-4 gap-4 auto-rows-[140px]">
+              <div className="col-span-2 row-span-2 overflow-hidden rounded-3xl group relative">
+                <img src="/assets/bilaspur1.jpg" className="w-full h-full object-cover group-hover:scale-110 transition duration-500" />
+                <div className="absolute inset-0 bg-black/30" />
+              </div>
+
+              {[
+                '/assets/bilaspur2.jpg',
+                '/assets/bilaspur3.jpg',
+                '/assets/bilaspur4.jpg',
+                '/assets/bilaspur5.jpg',
+              ].map((img, i) => (
+                <div key={i} className="overflow-hidden rounded-2xl group relative">
+                  <img src={img} className="w-full h-full object-cover group-hover:scale-110 transition duration-500" />
+                  <div className="absolute inset-0 bg-black/20 group-hover:bg-black/10 transition" />
+                </div>
+              ))}
             </div>
           </section>
 
-          <section className="mt-6">
-            <GlassCard className="flex flex-col md:flex-row items-center justify-between gap-4">
+          {/* 🌍 EXPLORE */}
+          <section>
+            <div className="mb-6">
+              <h3 className="text-2xl font-semibold">Explore Bilaspur</h3>
+              <p className="text-white/60">Discover categories that matter to you</p>
+            </div>
+
+            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-6">
+              {[
+                { name: 'Tourism', desc: 'Explore attractions', icon: <FiMap />, link: '/tourism' },
+                { name: 'Shops', desc: 'Find nearby shops', icon: <FiShoppingBag />, link: '/shops' },
+                { name: 'Jobs', desc: 'Find opportunities', icon: <FiSearch />, link: '/jobs' },
+                { name: 'News', desc: 'Stay updated', icon: <FiChevronRight />, link: '/news' },
+              ].map((item, i) => (
+                <div key={i} onClick={() => navigate(item.link)} className="cursor-pointer group">
+                  <GlassCard className="h-40 flex flex-col justify-between bg-gradient-to-br from-white/10 to-white/5 group-hover:from-cyan-500/20 group-hover:to-purple-500/20 transition">
+
+                    <div className="flex justify-between items-center">
+                      <div className="p-3 rounded-xl bg-white/10 border border-white/20">
+                        {item.icon}
+                      </div>
+                      <FiChevronRight className="opacity-0 group-hover:opacity-100 transition" />
+                    </div>
+
+                    <div>
+                      <h4 className="font-semibold text-lg">{item.name}</h4>
+                      <p className="text-sm text-white/60">{item.desc}</p>
+                    </div>
+
+                  </GlassCard>
+                </div>
+              ))}
+            </div>
+          </section>
+
+          {/* ⚡ CTA */}
+          <section>
+            <GlassCard className="flex flex-col md:flex-row justify-between gap-4">
               <div>
-                <h4 className="text-2xl font-bold text-black">Be part of the story</h4>
-                <p className="text-gray-800 mt-2">
-                  Share news, post jobs, and host events — help Bilaspur stay connected.
-                </p>
+                <h4 className="text-2xl font-bold">Be part of the story</h4>
+                <p className="text-white/70">Share news, jobs, and events</p>
               </div>
-              <div className="flex gap-3">
-                <a
-                  href="/community"
-                  className="px-5 py-3 rounded-lg bg-teal-500 hover:bg-teal-400 text-white font-medium"
-                >
-                  Post Now
-                </a>
-                <a
-                  href="/register"
-                  className="px-5 py-3 rounded-lg bg-white/20 hover:bg-white/30 text-black font-medium border border-white/40"
-                >
-                  Join Community
-                </a>
-              </div>
+
+              <button
+                onClick={() =>
+                  !user || user.role === 'normal'
+                    ? navigate('/apply-contributor')
+                    : navigate('/events?submit=1')
+                }
+                className="px-6 py-3 bg-orange-500 rounded-lg"
+              >
+                Post Now
+              </button>
             </GlassCard>
           </section>
+
         </main>
       </div>
     </div>
